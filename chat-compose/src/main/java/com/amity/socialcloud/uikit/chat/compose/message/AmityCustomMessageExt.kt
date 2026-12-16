@@ -20,6 +20,14 @@ fun AmityMessage.customData(): JsonObject? =
     (getData() as? AmityMessage.Data.CUSTOM)?.getRawData()
 
 /**
+ * What the host app may draw a view for: the `data` of a custom message, or the `metadata` of a
+ * text message. The latter lets a host attach a payload to an ordinary text message, which
+ * clients that don't know the payload keep showing as plain text.
+ */
+fun AmityMessage.hostPayload(): JsonObject? =
+    customData() ?: getMetadata()?.takeIf { getData() is AmityMessage.Data.TEXT }
+
+/**
  * Text a custom message carries for clients that cannot draw its payload, or `null` when the
  * message is not a custom one or carries no text.
  */

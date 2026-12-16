@@ -70,8 +70,8 @@ import coil3.request.ImageRequest
 import com.amity.socialcloud.sdk.api.core.AmityCoreClient
 import com.amity.socialcloud.uikit.chat.compose.AmityChatBehaviorHelper
 import com.amity.socialcloud.uikit.chat.compose.message.AmityCustomMessagePresentation
-import com.amity.socialcloud.uikit.chat.compose.message.customData
 import com.amity.socialcloud.uikit.chat.compose.message.customFallbackText
+import com.amity.socialcloud.uikit.chat.compose.message.hostPayload
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionMetadataGetter
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionee
 import com.amity.socialcloud.sdk.model.chat.message.AmityMessage
@@ -166,9 +166,9 @@ fun AmityMessageBubble(
     // The active page/component scope drives any per-scope theme override for these bubble colors.
     val bubbleColors = rememberTokenChatBubbleColors()
 
-    // What the host app wants drawn for a custom message, if anything.
-    val customPresentation = remember(message.getData(), isCurrentUser) {
-        message.customData()?.let { data ->
+    // What the host app wants drawn for the message's payload, if anything.
+    val customPresentation = remember(message.getData(), message.getMetadata(), isCurrentUser) {
+        message.hostPayload()?.let { data ->
             AmityChatBehaviorHelper.messageBubbleBehavior.customMessagePresentation(data, isCurrentUser)
         }
     }

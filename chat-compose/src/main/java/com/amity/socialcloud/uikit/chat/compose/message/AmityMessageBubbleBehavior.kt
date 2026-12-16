@@ -6,15 +6,17 @@ import com.google.gson.JsonObject
 open class AmityMessageBubbleBehavior {
 
     /**
-     * Lets the host app draw its own view for a custom message payload, and say where it goes.
+     * Lets the host app draw its own view for a message payload, and say where it goes. Called for
+     * custom messages and for text messages that carry metadata.
      *
      * Called while the bubble is being composed, so a builder that formats or maps should
      * `remember` its result rather than redo the work per call.
      *
-     * Returns `null` by default: the bubble then shows the payload's fallback `text`, so payloads
-     * the app does not recognise keep rendering as plain text.
+     * Returns `null` by default: the bubble then shows the message's text (for a custom message,
+     * its fallback `text`), so payloads the app does not recognise keep rendering as plain text.
+     * Text metadata also holds Amity's own keys (mentions), so check that the payload is yours.
      *
-     * @param data the custom message's `data` payload.
+     * @param data the custom message's `data`, or the text message's `metadata`.
      * @param isCurrentUser `true` when the current user sent the message.
      */
     open fun customMessagePresentation(

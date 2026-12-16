@@ -3,7 +3,7 @@ package com.amity.socialcloud.uikit.chat.compose.message
 import androidx.compose.runtime.Composable
 
 /**
- * Where a host-supplied view for a custom message is drawn. Returned by
+ * Where a host-supplied view for a message payload is drawn. Returned by
  * [AmityMessageBubbleBehavior.customMessagePresentation].
  */
 sealed class AmityCustomMessagePresentation {
@@ -12,7 +12,7 @@ sealed class AmityCustomMessagePresentation {
 
     /**
      * Drawn **above** the bubble and outside its chrome, so the host can style it as a card of
-     * its own. The bubble underneath still renders the message's fallback text (`data.text`), so
+     * its own. The bubble underneath still renders the message's text (`data.text`), so
      * the card and the text read as a single message and keep the usual bubble colours,
      * reactions, timestamp and long-press menu.
      */
