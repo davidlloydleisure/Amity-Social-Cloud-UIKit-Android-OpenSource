@@ -41,6 +41,7 @@ import kotlin.math.abs
 import com.amity.socialcloud.sdk.model.chat.channel.AmityChannel
 import com.amity.socialcloud.sdk.model.chat.member.AmityChannelMember
 import com.amity.socialcloud.sdk.model.chat.message.AmityMessage
+import com.amity.socialcloud.uikit.chat.compose.message.fallbackText
 import com.amity.socialcloud.sdk.model.core.file.AmityImage
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionMetadataGetter
 import com.amity.socialcloud.uikit.chat.compose.R
@@ -429,6 +430,7 @@ private fun getMessagePreviewData(
                 text = context.getString(R.string.amity_chat_preview_sent_video),
                 iconResId = CommonComposeR.drawable.amity_ic_circle_play_s,
             )
+            is AmityMessage.Data.CUSTOM -> MessagePreviewData(text = data.fallbackText().orEmpty())
             else -> MessagePreviewData(text = "")
         }
     }
@@ -449,6 +451,7 @@ private fun getMessagePreviewData(
             text = DefaultAmityChatStringProvider.getInstance().getString("chat.preview.sent.video"),
             iconResId = CommonComposeR.drawable.amity_ic_circle_play_s,
         )
+        is AmityMessage.Data.CUSTOM -> MessagePreviewData(text = data.fallbackText().orEmpty())
         else -> MessagePreviewData(text = "")
     }
 }

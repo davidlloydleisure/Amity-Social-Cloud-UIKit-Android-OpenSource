@@ -1,8 +1,26 @@
 package com.amity.socialcloud.uikit.chat.compose.message
 
 import android.content.Context
+import com.google.gson.JsonObject
 
 open class AmityMessageBubbleBehavior {
+
+    /**
+     * Lets the host app draw its own view for a custom message payload, and say where it goes.
+     *
+     * Called while the bubble is being composed, so a builder that formats or maps should
+     * `remember` its result rather than redo the work per call.
+     *
+     * Returns `null` by default: the bubble then shows the payload's fallback `text`, so payloads
+     * the app does not recognise keep rendering as plain text.
+     *
+     * @param data the custom message's `data` payload.
+     * @param isCurrentUser `true` when the current user sent the message.
+     */
+    open fun customMessagePresentation(
+        data: JsonObject,
+        isCurrentUser: Boolean,
+    ): AmityCustomMessagePresentation? = null
 
     /**
      * Tapping the sender avatar on a peer message bubble.

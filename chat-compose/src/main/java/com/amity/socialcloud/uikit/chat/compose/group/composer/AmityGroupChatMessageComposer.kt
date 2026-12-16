@@ -75,6 +75,7 @@ import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionMetadata
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionMetadataGetter
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionee
 import com.amity.socialcloud.sdk.model.chat.message.AmityMessage
+import com.amity.socialcloud.uikit.chat.compose.message.fallbackText
 import com.amity.socialcloud.sdk.model.core.error.AmityError
 import com.amity.socialcloud.sdk.model.core.error.AmityException
 import com.amity.socialcloud.sdk.model.core.file.AmityImage
@@ -767,6 +768,7 @@ private fun getReplyPreviewText(message: AmityMessage, context: android.content.
         is AmityMessage.Data.TEXT -> data.getText()
         is AmityMessage.Data.IMAGE -> context.getString(R.string.amity_chat_reply_photo_label)
         is AmityMessage.Data.VIDEO -> context.getString(R.string.amity_chat_reply_video_label)
+        is AmityMessage.Data.CUSTOM -> data.fallbackText() ?: context.getString(R.string.amity_chat_preview_message)
         else -> {
             context.getString(R.string.amity_chat_preview_message)
         }
