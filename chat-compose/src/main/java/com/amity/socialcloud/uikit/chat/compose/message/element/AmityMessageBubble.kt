@@ -69,6 +69,9 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.amity.socialcloud.sdk.api.core.AmityCoreClient
 import com.amity.socialcloud.uikit.chat.compose.AmityChatBehaviorHelper
+import com.amity.socialcloud.uikit.chat.compose.message.AmityCustomMessagePresentation
+import com.amity.socialcloud.uikit.chat.compose.message.customFallbackText
+import com.amity.socialcloud.uikit.chat.compose.message.hostPayload
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionMetadataGetter
 import com.amity.socialcloud.sdk.helper.core.mention.AmityMentionee
 import com.amity.socialcloud.sdk.model.chat.message.AmityMessage
@@ -148,6 +151,12 @@ fun AmityMessageBubble(
     onJumpToMessage: ((messageId: String) -> Unit)? = null,
     isHighlighted: Boolean = false,
     isUserMuted: Boolean = false,
+    // Continues a group the previous message started (see AMITY_MESSAGE_GROUP_ID_KEY), so this
+    // row drops the avatar and display name — the group shows them once, on its first message.
+    isGroupedWithPrevious: Boolean = false,
+    // Another message of this group follows, so this row drops the timestamp — the group shows
+    // it once, on its last message.
+    isGroupedWithNext: Boolean = false,
 ) {
     val context = LocalContext.current
     val isCurrentUser = message.getCreatorId() == AmityCoreClient.getUserId()
@@ -156,6 +165,17 @@ fun AmityMessageBubble(
 
     // The active page/component scope drives any per-scope theme override for these bubble colors.
     val bubbleColors = rememberTokenChatBubbleColors()
+
+    // What the host app wants drawn for the message's payload, if anything.
+    val customPresentation = remember(message.getData(), message.getMetadata(), isCurrentUser) {
+        message.hostPayload()?.let { data ->
+            AmityChatBehaviorHelper.messageBubbleBehavior.customMessagePresentation(data, isCurrentUser)
+        }
+    }
+    val customReplacement = customPresentation as? AmityCustomMessagePresentation.Replacement
+    // A custom message the host does not replace keeps a regular text bubble with its fallback text.
+    val hasTextBubble = message.getData() is AmityMessage.Data.TEXT ||
+        (message.getData() is AmityMessage.Data.CUSTOM && customReplacement == null)
 
     if (isDeleted) {
         DeletedMessageBubble(
@@ -238,6 +258,8 @@ fun AmityMessageBubble(
     // it has to be resolved per configuration — a hardcoded dp reproduces one reference device and
     // drifts on every other. Avatar and timestamp sit outside this budget and must not reduce it.
     val bubbleMaxWidth = (LocalConfiguration.current.screenWidthDp * 0.6f).dp
+    // A host card (custom message accessory/replacement) carries more content than a text bubble.
+    val customAccessoryMaxWidth = (LocalConfiguration.current.screenWidthDp * 0.75f).dp
 
     Box(
         modifier = modifier
@@ -249,11 +271,20 @@ fun AmityMessageBubble(
         modifier = Modifier
             .fillMaxWidth()
             .offset { IntOffset(swipeOffsetX.value.roundToInt(), 0) }
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(
+                start = 12.dp,
+                end = 12.dp,
+                top = if (isGroupedWithPrevious) 1.dp else 4.dp,
+                bottom = if (isGroupedWithNext) 1.dp else 4.dp,
+            ),
         horizontalArrangement = if (isCurrentUser) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom
     ) {
-        if (!isCurrentUser) {
+        if (!isCurrentUser && isGroupedWithPrevious) {
+            // The group shows one avatar, on its first message. The gap is kept so every bubble of
+            // the group shares the same start edge.
+            Spacer(modifier = Modifier.width((if (isSenderModerator) 36.dp else 32.dp) + 8.dp))
+        } else if (!isCurrentUser) {
             Box(
                 modifier = Modifier
                     .size(if (isSenderModerator) 36.dp else 32.dp)
@@ -301,7 +332,7 @@ fun AmityMessageBubble(
             horizontalAlignment = if (isCurrentUser) Alignment.End else Alignment.Start,
         ) {
             // Display name for received messages in group chat (not on reply messages)
-            if (isGroupChat && !isCurrentUser && !(parentMessageFlow != null && message.getParentId() != null)) {
+            if (isGroupChat && !isCurrentUser && !isGroupedWithPrevious && !(parentMessageFlow != null && message.getParentId() != null)) {
                 Text(
                     text = message.getCreator()?.getDisplayName() ?: defaultUser,
                     modifier = Modifier.widthIn(max = 260.dp),
@@ -380,6 +411,18 @@ fun AmityMessageBubble(
                 }
             }
 
+            // A host-supplied card drawn above the bubble and outside its chrome; the bubble
+            // underneath still renders the message's fallback text, so the two read as one message.
+            if (customPresentation is AmityCustomMessagePresentation.Accessory) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = customAccessoryMaxWidth)
+                        .padding(bottom = 4.dp),
+                ) {
+                    customPresentation.content()
+                }
+            }
+
             // Bubble + timestamp side-by-side. The row is deliberately unconstrained: the cap
             // belongs on the bubble alone, and any cap here is shared with the timestamp, so a
             // wider clock string ("12:34 AM", "Sending…") would silently narrow the bubble.
@@ -387,13 +430,13 @@ fun AmityMessageBubble(
             Row(
                 horizontalArrangement = if (isCurrentUser) Arrangement.End else Arrangement.Start,
             ) {
-                // Timestamp on the LEFT for current user
-                if (isCurrentUser) {
+                // Timestamp on the LEFT for current user. A group shows it once, on its last message.
+                if (isCurrentUser && !isGroupedWithNext) {
                     AmityChatMessageTimestamp(
                         modifier = Modifier.align(
                             when {
                                 message.getState() == AmityMessage.State.FAILED -> Alignment.CenterVertically
-                                message.getData() is AmityMessage.Data.TEXT -> Alignment.Bottom
+                                hasTextBubble -> Alignment.Bottom
                                 else -> Alignment.CenterVertically
                             }
                         ),
@@ -407,7 +450,11 @@ fun AmityMessageBubble(
                     Spacer(modifier = Modifier.width(4.dp))
                 }
 
-                Box(modifier = Modifier.weight(1f, fill = false).widthIn(max = bubbleMaxWidth)) {
+                Box(
+                    modifier = Modifier.weight(1f, fill = false).widthIn(
+                        max = if (customReplacement != null) customAccessoryMaxWidth else bubbleMaxWidth
+                    )
+                ) {
                     val senderDisplayName = message.getCreator()?.getDisplayName() ?: ""
                     val onLongClickBubble: () -> Unit = {
                         if (message.getState() == AmityMessage.State.SYNCED) {
@@ -418,24 +465,32 @@ fun AmityMessageBubble(
 
                     Box(
                         modifier = Modifier
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 20.dp,
-                                    topEnd = 20.dp,
-                                    bottomStart = 20.dp,
-                                    bottomEnd = 20.dp,
-                                )
+                            .then(
+                                // A host replacement card draws its own shape and border; the
+                                // bubble's 20dp clip would cut its corners.
+                                if (customReplacement != null) {
+                                    Modifier
+                                } else {
+                                    Modifier.clip(
+                                        RoundedCornerShape(
+                                            topStart = 20.dp,
+                                            topEnd = 20.dp,
+                                            bottomStart = 20.dp,
+                                            bottomEnd = 20.dp,
+                                        )
+                                    )
+                                }
                             )
                             .background(
                                 when {
-                                    message.getData() !is AmityMessage.Data.TEXT -> Color.Transparent
+                                    !hasTextBubble -> Color.Transparent
                                     isCurrentUser && showReactionPicker -> bubbleColors.rightBubblePressedColor
                                     !isCurrentUser && showReactionPicker -> bubbleColors.leftBubblePressedColor
                                     isCurrentUser -> bubbleColors.rightBubbleColor
                                     else -> bubbleColors.leftBubbleColor
                                 }
                             )
-                            .pointerInput(message.getState()) {
+                            .pointerInput(message.getState(), customReplacement) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown()
                                     down.consume()
@@ -449,7 +504,9 @@ fun AmityMessageBubble(
                                         true
                                     }
 
-                                    if (isTap == null) {
+                                    // A host replacement card gets none of the bubble's chrome,
+                                    // including the long-press menu.
+                                    if (isTap == null && customReplacement == null) {
                                         if (message.getState() == AmityMessage.State.SYNCED) {
                                             showReactionPicker = true
                                             menuExpanded = true
@@ -458,14 +515,18 @@ fun AmityMessageBubble(
                                 }
                             }
                             .then(
-                                if (hasReactions && message.getData() is AmityMessage.Data.TEXT) {
+                                if (hasReactions && hasTextBubble) {
                                     Modifier.padding(bottom = 8.dp)
                                 } else {
                                     Modifier
                                 }
                             ),
                     ) {
-                        MessageContent(
+                        if (customReplacement != null) {
+                            Box(modifier = Modifier.widthIn(max = customAccessoryMaxWidth)) {
+                                customReplacement.content()
+                            }
+                        } else MessageContent(
                             message = message,
                             isCurrentUser = isCurrentUser,
                             onLongClick = onLongClickBubble,
@@ -524,8 +585,8 @@ fun AmityMessageBubble(
                     }
                 }
 
-                // Timestamp on the RIGHT for other users
-                if (!isCurrentUser) {
+                // Timestamp on the RIGHT for other users. A group shows it once, on its last message.
+                if (!isCurrentUser && !isGroupedWithNext) {
                     Spacer(modifier = Modifier.width(4.dp))
                     AmityChatMessageTimestamp(
                         modifier = Modifier.align(
@@ -738,6 +799,18 @@ private fun MessageContent(
                     isCurrentUser = isCurrentUser,
                     onCancelUpload = onCancelUpload,
                     onDeleteMessage = onDelete,
+                )
+            }
+        }
+        is AmityMessage.Data.CUSTOM -> {
+            // A custom payload the host did not replace: show the text it carries for clients that
+            // cannot draw it. Same 16/10 inset as the TEXT branch.
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                AmityChatTextContent(
+                    text = message.customFallbackText() ?: amityChatString("chat.unsupported.message"),
+                    isCurrentUser = isCurrentUser,
+                    onLongClick = onLongClick,
+                    bubbleColors = bubbleColors,
                 )
             }
         }

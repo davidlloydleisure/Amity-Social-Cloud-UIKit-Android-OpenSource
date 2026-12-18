@@ -48,6 +48,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.amity.socialcloud.sdk.api.core.AmityCoreClient
 import com.amity.socialcloud.sdk.model.chat.message.AmityMessage
+import com.amity.socialcloud.uikit.chat.compose.message.fallbackText
 import com.amity.socialcloud.sdk.model.core.file.AmityImage
 import com.amity.socialcloud.uikit.common.compose.R as CommonComposeR
 import com.amity.socialcloud.uikit.common.ui.theme.AmityTheme
@@ -320,7 +321,8 @@ private fun QuotedMessageContent(
                     .background(AmityTheme.token(AmityColorToken.SurfaceChatBubbleReplyMessageDefault)),
             ) {
                 Text(
-                    text = amityChatString("chat.unsupported.message"),
+                    text = (data as? AmityMessage.Data.CUSTOM)?.fallbackText()
+                        ?: amityChatString("chat.unsupported.message"),
                     style = AmityTheme.typography.bodyLegacy.copy(
                         fontSize = 13.sp,
                         color = AmityTheme.token(AmityColorToken.TextChatBubbleInboundMessagesDefault),

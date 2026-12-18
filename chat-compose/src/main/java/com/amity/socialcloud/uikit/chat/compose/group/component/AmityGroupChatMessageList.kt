@@ -74,6 +74,7 @@ import com.amity.socialcloud.uikit.chat.compose.group.AmityGroupChatPageViewMode
 import com.amity.socialcloud.uikit.chat.compose.live.elements.CenterConfirmDeletePopup
 import com.amity.socialcloud.uikit.chat.compose.message.element.AmityChatDateSeparator
 import com.amity.socialcloud.uikit.chat.compose.message.element.AmityMessageBubble
+import com.amity.socialcloud.uikit.chat.compose.message.isGroupedWith
 import com.amity.socialcloud.uikit.chat.compose.message.element.AmityMessageActionMenuAction
 import com.amity.socialcloud.uikit.chat.compose.message.element.AmityChatNewMessageNotification
 import com.amity.socialcloud.uikit.chat.compose.message.element.AmityChatScrollToBottomFab
@@ -344,6 +345,15 @@ fun AmityGroupChatMessageList(
                             )
                         }
 
+                        // A run of messages the sender posted as one unit (a shared booking card
+                        // and the words that go with it) is drawn as a single message: one avatar
+                        // and display name on the first, one timestamp on the last. LAST_CREATED
+                        // paging: the older neighbour is actualIndex + 1, the newer actualIndex - 1.
+                        val olderMessage = (actualIndex + 1).takeIf { it < messages.itemCount }
+                            ?.let { messages.peek(it) }
+                        val newerMessage = (actualIndex - 1).takeIf { it >= 0 }
+                            ?.let { messages.peek(it) }
+
                         AmityMessageBubble(
                             pageScope = pageScope,
                             componentScope = getComponentScope(),
@@ -425,6 +435,8 @@ fun AmityGroupChatMessageList(
                             },
                             isGroupChat = true,
                             isHighlighted = highlightedMessageId == message.getMessageId(),
+                            isGroupedWithPrevious = message.isGroupedWith(olderMessage),
+                            isGroupedWithNext = message.isGroupedWith(newerMessage),
                         )
 
                         if (showSeparatorAfter) {
